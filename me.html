@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HARZVOID — Game Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:      #000000;
+    --bg2:     #080808;
+    --bg3:     #111111;
+    --white:   #f0f0f0;
+    --mid:     #888888;
+    --dim:     #444444;
+    --accent:  #ffffff;
+    --border:  rgba(255,255,255,0.1);
+    --border2: rgba(255,255,255,0.06);
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--white);
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 400;
+    overflow-x: hidden;
+    cursor: none;
+  }
+
+  /* ── Custom cursor ── */
+  #cur {
+    position: fixed;
+    top: 0; left: 0;
+    pointer-events: none;
+    z-index: 9999;
+    mix-blend-mode: difference;
+  }
+
+  /* ── Star field ── */
+  #starfield {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* ── Subtle noise grain overlay ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    opacity: 0.035;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 180px 180px;
+  }
+
+  /* ── Scanline ── */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(255,255,255,0.012) 3px, rgba(255,255,255,0.012) 4px);
+    pointer-events: none;
+  }
+
+  .content { position: relative; z-index: 3; }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1.4rem 4rem;
+    border-bottom: 1px solid var(--border);
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(10px);
+  }
+
+  .nav-logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.8rem;
+    letter-spacing: 0.18em;
+    color: var(--white);
+    text-decoration: none;
+    position: relative;
+  }
+  .nav-logo span { color: var(--mid); }
+  .nav-logo::after {
+    content: '';
+    position: absolute;
+    bottom: -2px; left: 0;
+    width: 100%; height: 1px;
+    background: linear-gradient(90deg, #fff, transparent);
+  }
+
+  .nav-links { display: flex; gap: 2.5rem; list-style: none; }
+  .nav-links a {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--dim);
+    text-decoration: none;
+    transition: color 0.25s;
+  }
+  .nav-links a:hover { color: var(--white); }
+
+  /* ── HERO ── */
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 0 4rem 0 5rem;
+    position: relative;
+  }
+
+  .hero-tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.35em;
+    color: var(--mid);
+    text-transform: uppercase;
+    margin-bottom: 1.5rem;
+    opacity: 0;
+    animation: fadeUp 1s 0.3s forwards;
+  }
+  .hero-tag::before { content: '> '; color: var(--dim); }
+
+  .hero-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(5rem, 14vw, 12rem);
+    line-height: 0.88;
+    letter-spacing: 0.04em;
+    color: var(--white);
+    opacity: 0;
+    animation: fadeUp 1s 0.5s forwards;
+  }
+  .hero-title .void-word {
+    color: transparent;
+    -webkit-text-stroke: 1.5px #fff;
+    display: block;
+  }
+
+  .hero-sub {
+    font-size: 1rem;
+    font-weight: 300;
+    letter-spacing: 0.1em;
+    color: var(--mid);
+    margin-top: 2rem;
+    max-width: 420px;
+    line-height: 1.85;
+    opacity: 0;
+    animation: fadeUp 1s 0.8s forwards;
+  }
+
+  .hero-cta {
+    margin-top: 3rem;
+    display: flex;
+    gap: 1.5rem;
+    align-items: center;
+    opacity: 0;
+    animation: fadeUp 1s 1s forwards;
+  }
+
+  .btn-primary {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: #000;
+    background: #fff;
+    padding: 0.9rem 2.2rem;
+    border: none;
+    position: relative;
+    transition: opacity 0.2s, transform 0.2s;
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  }
+  .btn-primary:hover { opacity: 0.85; transform: translateY(-2px); }
+
+  .btn-ghost {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: var(--dim);
+    border: 1px solid var(--dim);
+    padding: 0.9rem 2rem;
+    transition: color 0.25s, border-color 0.25s;
+  }
+  .btn-ghost:hover { color: var(--white); border-color: var(--white); }
+
+  .hero-scroll-hint {
+    position: absolute;
+    bottom: 2.5rem; left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.58rem;
+    letter-spacing: 0.3em;
+    color: var(--dim);
+    text-transform: uppercase;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    opacity: 0;
+    animation: fadeIn 1s 1.5s forwards;
+  }
+  .scroll-line {
+    width: 1px; height: 40px;
+    background: linear-gradient(to bottom, #fff, transparent);
+    animation: scrollPulse 2s ease-in-out infinite;
+  }
+  @keyframes scrollPulse { 0%,100%{opacity:0.2} 50%{opacity:0.8} }
+
+  /* ── STATS ── */
+  .stats {
+    padding: 3rem 5rem;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    background: var(--bg2);
+  }
+  .stat-item {
+    padding: 1.5rem 2rem;
+    border-right: 1px solid var(--border);
+  }
+  .stat-item:last-child { border-right: none; }
+  .stat-number {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 3rem;
+    letter-spacing: 0.08em;
+    color: var(--white);
+    line-height: 1;
+  }
+  .stat-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-top: 0.3rem;
+  }
+
+  /* ── SECTION HEADER ── */
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 1.2rem;
+    margin-bottom: 3.5rem;
+  }
+  .section-tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--mid);
+    white-space: nowrap;
+  }
+  .section-line {
+    flex: 1; height: 1px;
+    background: linear-gradient(90deg, var(--border2), transparent);
+  }
+  .section-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 3.5rem;
+    letter-spacing: 0.08em;
+    line-height: 1;
+    margin-bottom: 0.8rem;
+  }
+
+  /* ── GAMES ── */
+  .games-section { padding: 6rem 5rem; }
+  .games-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--border);
+  }
+  .game-card {
+    background: var(--bg);
+    padding: 3rem;
+    position: relative;
+    overflow: hidden;
+    transition: background 0.35s;
+  }
+  .game-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(255,255,255,0.025);
+    opacity: 0;
+    transition: opacity 0.35s;
+  }
+  .game-card:hover { background: var(--bg2); }
+  .game-card:hover::before { opacity: 1; }
+
+  .game-card-featured {
+    grid-column: span 2;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 0;
+  }
+  .game-card-featured .card-visual {
+    min-height: 340px;
+    background: var(--bg2);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* B&W planet */
+  .planet-wrap { position: relative; width: 200px; height: 200px; }
+  .planet {
+    width: 200px; height: 200px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #555 0%, #1a1a1a 55%, #000 100%);
+    box-shadow: -18px 0 50px rgba(0,0,0,0.95), 0 0 40px rgba(255,255,255,0.05);
+    position: relative; z-index: 1;
+  }
+  /* crater marks */
+  .planet::before {
+    content: '';
+    position: absolute;
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #2a2a2a, #111);
+    top: 40px; left: 50px;
+    box-shadow: inset 2px 2px 6px rgba(0,0,0,0.8);
+  }
+  .planet::after {
+    content: '';
+    position: absolute;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #222, #0a0a0a);
+    top: 100px; left: 120px;
+    box-shadow: inset 1px 1px 4px rgba(0,0,0,0.9);
+  }
+  .planet-ring-outer {
+    position: absolute;
+    width: 280px; height: 50px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.18);
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%) rotateX(72deg);
+    z-index: 2;
+  }
+  .planet-ring-inner {
+    position: absolute;
+    width: 240px; height: 38px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.08);
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%) rotateX(72deg);
+    z-index: 2;
+  }
+  /* star field inside the featured card visual */
+  .card-starfield {
+    position: absolute; inset: 0;
+    overflow: hidden;
+  }
+  .card-star {
+    position: absolute;
+    border-radius: 50%;
+    background: #fff;
+  }
+
+  .game-card-featured .card-info {
+    padding: 3.5rem 3rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    border-left: 1px solid var(--border);
+  }
+
+  .game-badge {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.57rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--mid);
+    border: 1px solid var(--dim);
+    display: inline-block;
+    padding: 0.22rem 0.65rem;
+    margin-bottom: 1.2rem;
+  }
+  .game-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.8rem;
+    letter-spacing: 0.06em;
+    line-height: 1;
+    margin-bottom: 1rem;
+    color: var(--white);
+  }
+  .game-desc {
+    font-size: 0.9rem;
+    font-weight: 300;
+    line-height: 1.85;
+    color: var(--mid);
+    margin-bottom: 1.8rem;
+  }
+  .game-tags { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .game-tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.55rem;
+    letter-spacing: 0.18em;
+    color: var(--dim);
+    border: 1px solid rgba(255,255,255,0.08);
+    padding: 0.18rem 0.55rem;
+  }
+
+  .card-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 5rem;
+    color: rgba(255,255,255,0.04);
+    position: absolute;
+    bottom: 1rem; right: 1.5rem;
+    line-height: 1;
+    pointer-events: none;
+    transition: color 0.35s;
+  }
+  .game-card:hover .card-num { color: rgba(255,255,255,0.07); }
+
+  /* mini card visuals */
+  .card-mini-visual {
+    height: 160px;
+    margin: -3rem -3rem 2rem;
+    position: relative;
+    overflow: hidden;
+    background: var(--bg3);
+  }
+  .mini-grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+    background-size: 30px 30px;
+  }
+  .mini-glow {
+    position: absolute; inset: 0;
+  }
+  .mini-bg-1 .mini-glow { background: radial-gradient(ellipse at 50% 110%, rgba(200,200,200,0.15) 0%, transparent 60%); }
+  .mini-bg-2 .mini-glow { background: radial-gradient(ellipse at 80% 110%, rgba(180,180,180,0.12) 0%, transparent 60%); }
+  .mini-bg-3 .mini-glow { background: radial-gradient(ellipse at 20% 110%, rgba(220,220,220,0.1) 0%, transparent 60%); }
+  .mini-bg-4 .mini-glow { background: radial-gradient(ellipse at 60% 110%, rgba(160,160,160,0.13) 0%, transparent 60%); }
+
+  /* ── MANIFESTO ── */
+  .manifesto-section {
+    padding: 7rem 5rem;
+    text-align: center;
+    position: relative;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    background: var(--bg2);
+  }
+  .manifesto-quote {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(2rem, 5vw, 4rem);
+    letter-spacing: 0.06em;
+    line-height: 1.15;
+    max-width: 900px;
+    margin: 0 auto 2rem;
+    color: var(--white);
+  }
+  .manifesto-quote em {
+    font-style: normal;
+    color: transparent;
+    -webkit-text-stroke: 1px #fff;
+  }
+  .manifesto-author {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.3em;
+    color: var(--dim);
+    text-transform: uppercase;
+  }
+
+  /* ── ABOUT ── */
+  .about-section {
+    padding: 6rem 5rem;
+    border-top: 1px solid var(--border);
+  }
+  .about-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5rem;
+    align-items: center;
+  }
+  .about-body {
+    font-size: 0.95rem;
+    font-weight: 300;
+    line-height: 1.9;
+    color: var(--mid);
+  }
+  .about-body strong { color: var(--white); font-weight: 600; }
+  .about-visual { position: relative; height: 380px; }
+
+  /* Orbit system — white on black */
+  .hex-grid {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .orbit-ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+  .orbit1 { width: 200px; height: 200px; animation: spin 20s linear infinite; }
+  .orbit2 { width: 300px; height: 300px; animation: spin 35s linear infinite reverse; }
+  .orbit3 { width: 370px; height: 370px; animation: spin 50s linear infinite; border-style: dashed; border-color: rgba(255,255,255,0.06); }
+  .orbit-dot {
+    position: absolute;
+    border-radius: 50%;
+    top: -3px; left: 50%;
+    transform: translateX(-50%);
+  }
+  .dot-a { width: 6px; height: 6px; background: #fff; }
+  .dot-b { width: 4px; height: 4px; background: #aaa; }
+  .dot-c { width: 5px; height: 5px; background: #555; border: 1px solid #888; }
+  .core {
+    width: 60px; height: 60px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #666, #111 60%, #000);
+    border: 1px solid rgba(255,255,255,0.15);
+    position: relative; z-index: 1;
+  }
+  @keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+
+  /* ── CTA ── */
+  .cta-section {
+    padding: 6rem 5rem;
+    background: var(--bg2);
+    border-top: 1px solid var(--border);
+    text-align: center;
+  }
+  .cta-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 4rem;
+    letter-spacing: 0.1em;
+    margin-bottom: 1rem;
+    color: var(--white);
+  }
+  .cta-sub {
+    font-size: 0.88rem;
+    font-weight: 300;
+    color: var(--mid);
+    letter-spacing: 0.1em;
+    margin-bottom: 2.5rem;
+  }
+  .cta-email {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1rem;
+    color: var(--white);
+    text-decoration: none;
+    letter-spacing: 0.1em;
+    border-bottom: 1px solid rgba(255,255,255,0.25);
+    padding-bottom: 2px;
+    transition: opacity 0.25s;
+    display: inline-block;
+    margin-bottom: 3rem;
+  }
+  .cta-email:hover { opacity: 0.6; }
+  .social-links { display: flex; justify-content: center; gap: 2rem; margin-top: 2rem; }
+  .social-link {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--dim);
+    text-decoration: none;
+    transition: color 0.25s;
+  }
+  .social-link:hover { color: var(--white); }
+
+  /* ── FOOTER ── */
+  footer {
+    padding: 2rem 5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid var(--border);
+  }
+  .footer-logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.2rem;
+    letter-spacing: 0.2em;
+    color: var(--dim);
+  }
+  .footer-copy {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.58rem;
+    letter-spacing: 0.2em;
+    color: rgba(255,255,255,0.2);
+    text-transform: uppercase;
+  }
+
+  /* ── Animations ── */
+  @keyframes fadeUp { from{opacity:0;transform:translateY(22px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+
+  .reveal { opacity: 0; transform: translateY(28px); transition: opacity 0.75s ease, transform 0.75s ease; }
+  .reveal.visible { opacity: 1; transform: translateY(0); }
+
+  @media (max-width: 900px) {
+    nav { padding: 1.2rem 2rem; }
+    .nav-links { display: none; }
+    .hero, .games-section, .about-section, .manifesto-section, .cta-section { padding-left: 2rem; padding-right: 2rem; }
+    .stats { grid-template-columns: 1fr 1fr; padding: 2rem; }
+    .games-grid { grid-template-columns: 1fr; }
+    .game-card-featured { grid-column: span 1; grid-template-columns: 1fr; }
+    .about-grid { grid-template-columns: 1fr; }
+    .about-visual { height: 280px; }
+    footer { flex-direction: column; gap: 1rem; text-align: center; padding: 2rem; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="starfield"></canvas>
+<canvas id="cur"></canvas>
+
+<div class="content">
+
+  <nav>
+    <a href="#" class="nav-logo">HARZ<span>VOID</span></a>
+    <ul class="nav-links">
+      <li><a href="#games">Games</a></li>
+      <li><a href="#about">Studio</a></li>
+      <li><a href="#contact">Contact</a></li>
+    </ul>
+  </nav>
+
+  <section class="hero">
+    <p class="hero-tag">Independent Game Studio</p>
+    <h1 class="hero-title">
+      HARZ
+      <span class="void-word">VOID</span>
+    </h1>
+    <p class="hero-sub">
+      We build worlds at the edge of the universe — where light breaks down
+      and gameplay begins. Immersive. Uncompromising. Void-born.
+    </p>
+    <div class="hero-cta">
+      <a href="#games" class="btn-primary">Explore Games</a>
+      <a href="#about" class="btn-ghost">Our Studio</a>
+    </div>
+    <div class="hero-scroll-hint">
+      <span>Scroll</span>
+      <div class="scroll-line"></div>
+    </div>
+  </section>
+
+  <div class="stats reveal">
+    <div class="stat-item"><div class="stat-number">07</div><div class="stat-label">Games Shipped</div></div>
+    <div class="stat-item"><div class="stat-number">2.4M</div><div class="stat-label">Players Worldwide</div></div>
+    <div class="stat-item"><div class="stat-number">12</div><div class="stat-label">Awards Won</div></div>
+    <div class="stat-item"><div class="stat-number">2018</div><div class="stat-label">Founded</div></div>
+  </div>
+
+  <section class="games-section" id="games">
+    <div class="section-header reveal">
+      <span class="section-tag">// Projects</span>
+      <div class="section-line"></div>
+    </div>
+    <h2 class="section-title reveal">Games</h2>
+    <div class="games-grid reveal">
+
+      <div class="game-card game-card-featured">
+        <div class="card-visual">
+          <div class="card-starfield" id="cardStars"></div>
+          <div class="planet-wrap">
+            <div class="planet"></div>
+            <div class="planet-ring-outer"></div>
+            <div class="planet-ring-inner"></div>
+          </div>
+        </div>
+        <div class="card-info">
+          <span class="game-badge">Latest Release</span>
+          <h3 class="game-title">Void Drift: Omega</h3>
+          <p class="game-desc">Navigate the collapsing corridors of a dying galaxy. Every decision warps spacetime. One pilot. Infinite permutations of oblivion.</p>
+          <div class="game-tags">
+            <span class="game-tag">Roguelite</span>
+            <span class="game-tag">Sci-Fi</span>
+            <span class="game-tag">Procedural</span>
+            <span class="game-tag">PC / Console</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="game-card">
+        <div class="card-mini-visual mini-bg-1"><div class="mini-grid"></div><div class="mini-glow"></div></div>
+        <span class="game-badge">2023</span>
+        <h3 class="game-title" style="font-size:2rem">Null Station</h3>
+        <p class="game-desc">A horror survival set aboard an abandoned orbital ring where something ancient is still awake.</p>
+        <div class="game-tags"><span class="game-tag">Horror</span><span class="game-tag">Survival</span></div>
+        <span class="card-num">02</span>
+      </div>
+
+      <div class="game-card">
+        <div class="card-mini-visual mini-bg-2"><div class="mini-grid"></div><div class="mini-glow"></div></div>
+        <span class="game-badge">2022</span>
+        <h3 class="game-title" style="font-size:2rem">Helix Born</h3>
+        <p class="game-desc">A biopunk platformer where your DNA is your weapon and mutation is progression.</p>
+        <div class="game-tags"><span class="game-tag">Platformer</span><span class="game-tag">Metroidvania</span></div>
+        <span class="card-num">03</span>
+      </div>
+
+      <div class="game-card">
+        <div class="card-mini-visual mini-bg-3"><div class="mini-grid"></div><div class="mini-glow"></div></div>
+        <span class="game-badge">2021</span>
+        <h3 class="game-title" style="font-size:2rem">Cinder Protocol</h3>
+        <p class="game-desc">Real-time strategy on a planet being consumed by its own core. Race the apocalypse.</p>
+        <div class="game-tags"><span class="game-tag">RTS</span><span class="game-tag">Tactical</span></div>
+        <span class="card-num">04</span>
+      </div>
+
+      <div class="game-card">
+        <div class="card-mini-visual mini-bg-4"><div class="mini-grid"></div><div class="mini-glow"></div></div>
+        <span class="game-badge">2020</span>
+        <h3 class="game-title" style="font-size:2rem">Deep Syntax</h3>
+        <p class="game-desc">A puzzle narrative in which code is language, language is memory, and memory lies.</p>
+        <div class="game-tags"><span class="game-tag">Puzzle</span><span class="game-tag">Narrative</span></div>
+        <span class="card-num">05</span>
+      </div>
+
+    </div>
+  </section>
+
+  <section class="manifesto-section reveal">
+    <p class="manifesto-quote">We don't make games. We <em>excavate</em> the darkness and see what survives.</p>
+    <p class="manifesto-author">— HARZVOID Design Manifesto, 2018</p>
+  </section>
+
+  <section class="about-section" id="about">
+    <div class="about-grid">
+      <div class="reveal">
+        <div class="section-header">
+          <span class="section-tag">// Studio</span>
+          <div class="section-line"></div>
+        </div>
+        <h2 class="section-title">About Us</h2>
+        <p class="about-body"><strong>HARZVOID</strong> is an independent game development studio operating from the edge of the mainstream. Founded in 2018 by a small crew of developers and artists who believed games could be more than entertainment — they could be <strong>experiences that leave marks</strong>.</p>
+        <br>
+        <p class="about-body">We specialize in dark, atmospheric worlds with rich systemic design. Every title we release carries the <strong>void signature</strong>: deep mechanics, uneasy aesthetics, and stories that don't offer easy resolutions.</p>
+        <br>
+        <p class="about-body">We are remote. We are small. We are deliberate.</p>
+      </div>
+      <div class="about-visual reveal">
+        <div class="hex-grid">
+          <div class="orbit-ring orbit3"><div class="orbit-dot dot-c"></div></div>
+          <div class="orbit-ring orbit2"><div class="orbit-dot dot-b"></div></div>
+          <div class="orbit-ring orbit1"><div class="orbit-dot dot-a"></div></div>
+          <div class="core"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta-section reveal" id="contact">
+    <p class="section-tag" style="margin-bottom:1.5rem">// Contact</p>
+    <h2 class="cta-title">Enter the Void</h2>
+    <p class="cta-sub">Press inquiries, collaborations, and transmissions from deep space.</p>
+    <a href="mailto:contact@harzvoid.studio" class="cta-email">contact@harzvoid.studio</a>
+    <div class="social-links">
+      <a href="#" class="social-link">Twitter / X</a>
+      <a href="#" class="social-link">Discord</a>
+      <a href="#" class="social-link">Steam</a>
+      <a href="#" class="social-link">Itch.io</a>
+    </div>
+  </section>
+
+  <footer>
+    <div class="footer-logo">HARZVOID</div>
+    <div class="footer-copy">© 2026 HARZVOID Studio — All Rights Reserved</div>
+  </footer>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+//  STAR FIELD
+// ══════════════════════════════════════════
+const sfCanvas = document.getElementById('starfield');
+const sfCtx = sfCanvas.getContext('2d');
+let stars = [], W, H;
+
+function resize() {
+  W = sfCanvas.width = window.innerWidth;
+  H = sfCanvas.height = window.innerHeight;
+  stars = Array.from({length: 320}, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    r: Math.random() * 1.2 + 0.2,
+    a: Math.random() * 0.7 + 0.1,
+    speed: 0.0002 + Math.random() * 0.0005,
+    phase: Math.random() * Math.PI * 2,
+  }));
+}
+
+function drawStars(t) {
+  sfCtx.clearRect(0, 0, W, H);
+  stars.forEach(s => {
+    const alpha = s.a * (0.4 + 0.6 * Math.sin(t * s.speed * 1000 + s.phase));
+    sfCtx.beginPath();
+    sfCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    sfCtx.fillStyle = `rgba(255,255,255,${alpha})`;
+    sfCtx.fill();
+  });
+  requestAnimationFrame(drawStars);
+}
+
+window.addEventListener('resize', resize);
+resize();
+requestAnimationFrame(drawStars);
+
+// ══════════════════════════════════════════
+//  CUSTOM CURSOR — targeting reticle
+// ══════════════════════════════════════════
+const cur = document.getElementById('cur');
+const cc = cur.getContext('2d');
+const SIZE = 60;
+cur.width = SIZE;
+cur.height = SIZE;
+cur.style.cssText = `
+  position: fixed; top: 0; left: 0;
+  pointer-events: none; z-index: 9999;
+  mix-blend-mode: difference;
+  transform: translate(-${SIZE/2}px, -${SIZE/2}px);
+`;
+
+let mx = -200, my = -200;
+let tx = -200, ty = -200;
+let clicking = false;
+let clickAnim = 0;
+
+window.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; });
+window.addEventListener('mousedown', () => { clicking = true; clickAnim = 1; });
+window.addEventListener('mouseup',   () => { clicking = false; });
+
+function drawCursor(t) {
+  cc.clearRect(0, 0, SIZE, SIZE);
+
+  // smooth follow
+  tx += (mx - tx) * 0.18;
+  ty += (my - ty) * 0.18;
+
+  cur.style.left = tx + 'px';
+  cur.style.top  = ty + 'px';
+
+  // click pulse decay
+  if (clickAnim > 0) clickAnim -= 0.06;
+  const pulse = Math.max(0, clickAnim);
+
+  const cx = SIZE / 2, cy = SIZE / 2;
+  const R = 16 + pulse * 6;
+  const gap = 5 + pulse * 3;
+  const armLen = 10 - pulse * 2;
+
+  cc.strokeStyle = '#ffffff';
+  cc.lineWidth = 1;
+
+  // outer ring
+  cc.beginPath();
+  cc.arc(cx, cy, R, 0, Math.PI * 2);
+  cc.globalAlpha = 0.35;
+  cc.stroke();
+
+  // four arc segments (gaps at cardinal points)
+  cc.globalAlpha = 1;
+  cc.lineWidth = 1.2;
+  const arcGap = 0.38;
+  for (let i = 0; i < 4; i++) {
+    const base = (i * Math.PI / 2) + arcGap;
+    const end  = ((i + 1) * Math.PI / 2) - arcGap;
+    cc.beginPath();
+    cc.arc(cx, cy, R, base, end);
+    cc.stroke();
+  }
+
+  // four tick marks at cardinal ends (outside ring)
+  cc.lineWidth = 1;
+  cc.globalAlpha = 0.9;
+  const dirs = [[0,-1],[1,0],[0,1],[-1,0]];
+  dirs.forEach(([dx,dy]) => {
+    const x1 = cx + dx * (R + gap);
+    const y1 = cy + dy * (R + gap);
+    const x2 = cx + dx * (R + gap + armLen);
+    const y2 = cy + dy * (R + gap + armLen);
+    cc.beginPath();
+    cc.moveTo(x1, y1);
+    cc.lineTo(x2, y2);
+    cc.stroke();
+  });
+
+  // tiny center dot
+  cc.globalAlpha = 1;
+  cc.beginPath();
+  cc.arc(cx, cy, 1.5, 0, Math.PI * 2);
+  cc.fillStyle = '#ffffff';
+  cc.fill();
+
+  // diagonal corner brackets (45°)
+  cc.globalAlpha = 0.35;
+  cc.lineWidth = 0.8;
+  const bDist = R + 4;
+  const bLen  = 6;
+  [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([sx,sy]) => {
+    const bx = cx + sx * bDist * 0.707;
+    const by = cy + sy * bDist * 0.707;
+    cc.beginPath();
+    cc.moveTo(bx + sx * bLen, by);
+    cc.lineTo(bx, by);
+    cc.lineTo(bx, by + sy * bLen);
+    cc.stroke();
+  });
+
+  cc.globalAlpha = 1;
+  requestAnimationFrame(drawCursor);
+}
+requestAnimationFrame(drawCursor);
+
+// ══════════════════════════════════════════
+//  CARD MINI STAR FIELD
+// ══════════════════════════════════════════
+const cardStarContainer = document.getElementById('cardStars');
+for (let i = 0; i < 60; i++) {
+  const s = document.createElement('div');
+  s.className = 'card-star';
+  const size = Math.random() * 1.5 + 0.5;
+  s.style.cssText = `
+    width:${size}px; height:${size}px;
+    left:${Math.random()*100}%;
+    top:${Math.random()*100}%;
+    opacity:${Math.random()*0.6+0.1};
+  `;
+  cardStarContainer.appendChild(s);
+}
+
+// ══════════════════════════════════════════
+//  SCROLL REVEAL
+// ══════════════════════════════════════════
+const revealEls = document.querySelectorAll('.reveal');
+const io = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add('visible'); io.unobserve(e.target); }
+  });
+}, { threshold: 0.1 });
+revealEls.forEach(el => io.observe(el));
+</script>
+</body>
+</html>
